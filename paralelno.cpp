@@ -34,63 +34,43 @@ int mjerenje(long long i, long long n, int seed)
 #include <iostream>
 #include <string>
 #include <climits>
-#include <algorithm>
 using namespace std;
 
-const int SEED = 136;   // zadnje 4 cifre broja indeksa (provjeri svoj!)
-const int KRUGOVA = 32; // koliko puta procesi razmijene najbolju duzinu
+const int SEED = 136;   // zadnje 4 cifre broja indeksa
 
 const int TEST[23] = { 50, 12, 15, 21, 30, 31, 44, 40, 38, -10, -4,
                        0, 3, 9, 17, 26, 20, 22, 25, 27, 33, 36, 41 };
 
-// Preskakanje tudjeg repa: ako niz na pocetku bloka jos raste,
-// taj period je poceo kod procesa lijevo. Vraca prvi indeks koji je pocetak perioda.
-template <class F>
-long long prviPocetak(F vr, long long lo, long long hi)
+// Vraca i-to mjerenje: iz test niza ili iz funkcije iz zadatka.
+int dajMjerenje(bool test, long long i, long long n)
 {
-    long long s = lo;
-    if (s == 0 || s >= hi) return s;
-    int prije = vr(s - 1), x = vr(s);
-    while (x > prije) {
-        if (++s >= hi) return hi;              // cijeli blok je tudji rep
-        prije = x;
-        x = vr(s);
+    if (test) {
+        return TEST[i];
+    } else {
+        return mjerenje(i, n, SEED);
     }
-    return s;
 }
 
-// Trazi periode koji POCINJU u [s, granica) i duzi su od praga.
-// Period smije zavrsiti iza granice (sve do n).
-// Kad nadje duzi period, zapamti ga i prag postane njegova duzina.
-template <class F>
-void trazi(F vr, long long& s, long long granica, long long n,
-           long long& prag, long long& najDuz, long long& najPoc)
+// Period pripada procesu u cijem bloku POCINJE.
+// Ako niz na pocetku mog bloka jos raste, to je rep perioda koji je poceo lijevo:
+// preskacem ga. Vraca indeks gdje pocinje moj prvi period.
+long long prviPocetak(bool test, long long n, long long lo, long long hi)
 {
-    while (s < granica && s + prag < n) {
-        long long j = s + prag;                // zadnji element prozora duzine prag+1
-        int desno = vr(j);
-        while (j > s) {                        // idi unazad dok niz raste
-            int lijevo = vr(j - 1);
-            if (!(desno > lijevo)) break;      // pad izmedju j-1 i j
-            desno = lijevo;
-            j--;
-        }
-        if (j == s) {                          // cijeli prozor raste: nasli smo duzi period
-            long long k = s + prag;
-            int x = vr(k);
-            while (k + 1 < n) {                // produzi naprijed koliko ide
-                int y = vr(k + 1);
-                if (!(y > x)) break;
-                x = y; k++;
-            }
-            najDuz = k - s + 1;
-            najPoc = s;
-            prag = najDuz;
-            s = k + 1;
-        } else {
-            s = j;                             // skok na mjesto pada
-        }
+    long long s = lo;
+    if (s == 0) {
+        return s;                              // P0 nema lijevog susjeda
     }
+    int prije = dajMjerenje(test, s - 1, n);   // broj prije mog bloka
+    int x = dajMjerenje(test, s, n);           // moj prvi broj
+    while (x > prije) {                        // dok raste: tudji rep
+        s++;
+        if (s >= hi) {
+            return hi;                         // cijeli blok je tudji rep
+        }
+        prije = x;
+        x = dajMjerenje(test, s, n);
+    }
+    return s;
 }
 
 int main(int argc, char* argv[])
@@ -101,55 +81,76 @@ int main(int argc, char* argv[])
     MPI_Comm_size(MPI_COMM_WORLD, &size);
 
     bool test = (argc > 1 && string(argv[1]) == "test");
-    long long n = test ? 23 : broj_mjerenja(SEED);   // svako sam zna n
-
-    long long izracunato = 0;
-    auto vr = [&](long long i) -> int {              // svako sam racuna mjerenja koja mu trebaju
-        izracunato++;
-        return test ? TEST[i] : mjerenje(i, n, SEED);
-    };
+    long long n;
+    if (test) {
+        n = 23;
+    } else {
+        n = broj_mjerenja(SEED);
+    }
 
     MPI_Barrier(MPI_COMM_WORLD);
     double t0 = MPI_Wtime();
 
-    // 1) Moj blok [a, b); period pripada bloku u kojem POCINJE
+    // 1) Moj blok [a, b)
     long long a = rank * n / size;
     long long b = (rank + 1) * n / size;
-    long long s = prviPocetak(vr, a, b);
 
-    // 2) Blok obradjujem u krugovima. Poslije svakog kruga svi saznaju
-    //    najduzi period nadjen do sada, pa svako preskace vise.
-    long long prag = 0, najDuz = 0, najPoc = LLONG_MAX;
-    for (int krug = 0; krug < KRUGOVA; krug++) {
-        long long granica = a + (b - a) * (krug + 1) / KRUGOVA;
-        trazi(vr, s, granica, n, prag, najDuz, najPoc);
+    // 2) Preskoci tudji rep na pocetku bloka
+    long long s = prviPocetak(test, n, a, b);
 
-        long long najduziSvih = 0;
-        MPI_Allreduce(&najDuz, &najduziSvih, 1, MPI_LONG_LONG, MPI_MAX, MPI_COMM_WORLD);
-        // trazimo periode duzine >= najduziSvih (i jednake, zbog najmanjeg pocetka)
-        prag = max(prag, najduziSvih - 1);
+    // 3) Ista petlja kao u serijskoj verziji, samo od s
+    long long najPocetak = LLONG_MAX;   // nemam period
+    long long najDuzina = 0;
+
+    if (s < b) {
+        int prethodno = dajMjerenje(test, s, n);
+        long long trenutniPocetak = s;
+        long long trenutnaDuzina = 1;
+        najPocetak = s;
+        najDuzina = 1;
+
+        for (long long i = s + 1; i < n; i++) {
+            int x = dajMjerenje(test, i, n);
+            if (x > prethodno) {
+                trenutnaDuzina++;                // period se nastavlja
+            } else {
+                if (i >= b) {
+                    break;                       // novi period bi poceo u tudjem bloku: stajem
+                }
+                trenutniPocetak = i;             // novi period pocinje kod mene
+                trenutnaDuzina = 1;
+            }
+            if (trenutnaDuzina > najDuzina) {
+                najDuzina = trenutnaDuzina;
+                najPocetak = trenutniPocetak;
+            }
+            prethodno = x;
+        }
     }
 
-    // 3) Najveca duzina: svi je saznaju
+    // 4) Najveca duzina (svi procesi je dobiju)
     long long duzina = 0;
-    MPI_Allreduce(&najDuz, &duzina, 1, MPI_LONG_LONG, MPI_MAX, MPI_COMM_WORLD);
+    MPI_Allreduce(&najDuzina, &duzina, 1, MPI_LONG_LONG, MPI_MAX, MPI_COMM_WORLD);
 
-    // 4) Najmanji pocetak medju periodima te duzine (ostali salju LLONG_MAX)
-    long long kandidat = (najDuz == duzina) ? najPoc : LLONG_MAX;
+    // 5) Najmanji pocetak medju periodima te duzine
+    long long kandidat;
+    if (najDuzina == duzina) {
+        kandidat = najPocetak;
+    } else {
+        kandidat = LLONG_MAX;                    // nemam period te duzine
+    }
     long long pocetak = 0;
     MPI_Reduce(&kandidat, &pocetak, 1, MPI_LONG_LONG, MPI_MIN, 0, MPI_COMM_WORLD);
 
-    // 5) Vrijeme (najsporiji proces) i ukupno izracunatih mjerenja
+    // 6) Vrijeme najsporijeg procesa
     double mojeVrijeme = MPI_Wtime() - t0;
     double Tp = 0;
     MPI_Reduce(&mojeVrijeme, &Tp, 1, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);
-    long long ukupnoIzracunato = 0;
-    MPI_Reduce(&izracunato, &ukupnoIzracunato, 1, MPI_LONG_LONG, MPI_SUM, 0, MPI_COMM_WORLD);
 
+    // 7) Ispis
     if (rank == 0) {
         cout << "p = " << size << ", n = " << n << endl;
         cout << "Duzina = " << duzina << ", pocetak = " << pocetak << endl;
-        cout << "Izracunato mjerenja: " << ukupnoIzracunato << " (" << 100.0 * ukupnoIzracunato / n << " %)" << endl;
         cout << "Tp = " << Tp << " s" << endl;
     }
 

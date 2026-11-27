@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paralelna verzija korak po korak</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: miran, nastavnički, precizan — kao dobar asistent na tabli.
+   IDEA: tabla na vježbama: niz brojeva gore, kod lijevo, objašnjenje desno, korak po korak.
+   PICTURE: živi niz od 23 ćelije obojen po procesima, sa s / i oznakama i trenutnim rastom.
+   COLOUR and TYPE: led #dff1f7, tinta #06222e, jedan vrući roze za "ovo se sad poredi"; Space Grotesk + Inter + JetBrains Mono.
+   LAYOUT: naslov, pa stepper (niz, kontrole, kod | objašnjenje + stanje), pa ideje i pitanja za odbranu. */
+:root{color-scheme:light dark;
+--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e4f4f9);--card:light-dark(#ffffff,#0b2f3e);
+--muted:light-dark(#3d5c68,#9fc3cf);--line:light-dark(#bcdbe5,#1e4b5d);--hot:#ff2e7e;
+--p0:light-dark(#2873b0,#5aa6e0);--p1:light-dark(#b8611a,#e89a52);--p2:light-dark(#6f4cc2,#a78bf0);
+--code:light-dark(#f3fafc,#082531)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.4vw,48px)}h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:14px}h3{font-size:18px}
+.lead{max-width:68ch;color:var(--muted);margin:12px 0 0;font-size:17px}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace}
+.cmd{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:2px 8px;font-size:14px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(14px,2.4vw,26px);margin-top:22px;box-shadow:0 18px 40px -28px #06222e88}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
+.sec{font-family:"Space Grotesk";font-size:22px;font-weight:600}
+.cnt{color:var(--muted);font-size:14px}
+.arr{display:flex;gap:4px;padding:6px 2px 4px;min-width:max-content}
+.cell{width:38px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.mk{height:20px;font:600 13px "JetBrains Mono";color:var(--hot);white-space:nowrap}
+.idx{font-size:13px;color:var(--muted)}
+.box{width:38px;height:44px;border-radius:8px;display:grid;place-items:center;font:600 15px "JetBrains Mono";background:var(--code);border:2px solid transparent;position:relative;transition:background .25s,border-color .25s}
+.own{width:100%;height:5px;border-radius:3px}
+.box.win{border:2px dashed var(--ink)}
+.box.cmp{border:2px solid var(--hot);box-shadow:0 0 0 3px color-mix(in srgb,var(--hot) 25%,transparent)}
+.box.tail{color:var(--muted);text-decoration:line-through}
+.box.fin{background:var(--hot)!important;color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 10px}
+button{font:600 15px Inter;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input[type=range]{flex:1 1 200px;accent-color:var(--hot);min-height:44px}
+.chips{display:flex;gap:6px;padding-bottom:4px}
+.chips button{min-height:36px;font-size:14px;padding:0 12px;flex:none;font-weight:500}
+.chips button.on{background:var(--hot);border-color:var(--hot);color:#fff}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;margin-top:14px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.codebox{background:var(--code);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs span{padding:8px 14px;font:600 13px "JetBrains Mono";color:var(--muted)}
+.tabs span.on{color:var(--ink);box-shadow:inset 0 -3px 0 var(--hot)}
+.lines{max-height:390px;overflow:auto;padding:8px 0;font-size:13px;line-height:1.6}
+.ln{white-space:pre;padding:0 14px;color:var(--muted)}
+.ln.hl{background:color-mix(in srgb,var(--hot) 16%,transparent);color:var(--ink)}
+.expl{font-size:16.5px;background:var(--bg);border-radius:12px;padding:16px 18px;min-height:120px}
+.expl b{font-weight:600}.expl .who{display:inline-block;font:600 13px Inter;color:#fff;border-radius:6px;padding:1px 8px;margin-right:6px}
+.expl pre{background:var(--card);padding:10px 12px;border-radius:8px;font-size:13px;margin:10px 0 0}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--muted);font-size:13px}th:first-child,td:first-child{text-align:left}
+tr.act td{background:color-mix(in srgb,var(--hot) 10%,transparent)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.ideas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}
+.idea{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.idea p{margin:8px 0 0;color:var(--muted)}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:10px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+details p{margin:10px 0 2px}
+.full{position:relative}.full pre{background:var(--code);border-radius:10px;padding:14px;font-size:13px;max-height:520px}
+.full button{position:absolute;right:10px;top:10px;min-height:36px}
+.note{font-size:13px;color:var(--muted)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:5px 4px}}
+@media(prefers-reduced-motion:reduce){.box{transition:none}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0"><div class="wrap">
+<h1>Paralelna verzija, korak po korak</h1>
+<p class="lead">Svaki proces radi istu petlju kao serijska verzija, samo na svom komadu niza. TEST niz od 23 broja i 3 procesa: <span class="cmd">mpiexec -n 3 .\ConsoleApplication1.exe test</span>. Na kraju izlazi <b>dužina 7, početak 9</b>.</p>
+</div></header>
+
+<main class="band"><div class="wrap">
+<section class="stage" aria-label="Simulacija">
+  <div class="top"><div class="sec" id="sec"></div><div class="cnt" id="cnt"></div></div>
+  <div class="scroll"><div class="arr" id="arr"></div></div>
+  <div class="legend">
+    <span><i style="background:var(--p0)"></i>blok P0</span><span><i style="background:var(--p1)"></i>blok P1</span><span><i style="background:var(--p2)"></i>blok P2</span>
+    <span><i style="border:2px dashed var(--ink)"></i>rast koji upravo traje</span><span><i style="border:2px solid var(--hot)"></i>poredi se</span>
+    <span><i style="background:var(--code);text-decoration:line-through"></i>tuđi rep (precrtano)</span><span>obojena ćelija = rekord procesa</span>
+  </div>
+  <div class="ctrl">
+    <button id="prev" aria-label="Prethodni korak">← Nazad</button>
+    <button id="next" class="pri" aria-label="Sljedeći korak">Dalje →</button>
+    <button id="play">▶ Pusti</button>
+    <input type="range" id="rng" min="0" value="0" aria-label="Korak">
+  </div>
+  <div class="scroll"><div class="chips" id="chips"></div></div>
+  <div class="grid">
+    <div class="codebox"><div class="tabs" id="tabs"></div><div class="lines" id="lines"></div></div>
+    <div><div class="expl" id="expl"></div>
+      <div class="scroll"><table><thead><tr><th>Proces</th><th>blok</th><th>s</th><th>i</th><th>prethodno</th><th>trenutni (poč, duž)</th><th>rekord (poč, duž)</th></tr></thead><tbody id="tb"></tbody></table></div>
+    </div>
+  </div>
+  <p class="note">Strelice ← → na tastaturi također listaju korake. U stvarnosti tri procesa rade <b>istovremeno</b>; ovdje ih gledamo jedan po jedan da se lakše prati.</p>
+</section>
+</div></main>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>Šta je novo u odnosu na serijsku verziju</h2>
+<div class="ideas">
+ <div class="idea"><h3>Svako svoj komad</h3><p>Blok je [rank·n/size, (rank+1)·n/size). Podaci se ne šalju: svaki proces sam izračuna mjerenja koja mu trebaju.</p></div>
+ <div class="idea"><h3>Period pripada bloku gdje počinje</h3><p><code>prviPocetak</code> preskoči rep tuđeg perioda na početku bloka. Petlja kreće od s, a ne od a.</p></div>
+ <div class="idea"><h3>Jedna nova linija: <code>if (i &gt;= b) break;</code></h3><p>Dok niz raste, proces ide i preko svoje granice. Kad bi novi period počeo u tuđem bloku, stane, jer taj period nije njegov.</p></div>
+ <div class="idea"><h3>Spajanje: MAX pa MIN</h3><p><code>Allreduce MAX</code> daje dužinu. Ko ima tu dužinu predlaže svoj početak, ostali LLONG_MAX, i <code>Reduce MIN</code> izabere najmanji.</p></div>
+</div>
+
+<h2 style="margin-top:34px">Pitanja koja asistent može postaviti</h2>
+<details><summary>Zašto se čita <code>s - 1</code> kad to nije moj blok?</summary><p>Da bih znala raste li niz preko granice bloka. Mjerenje mogu izračunati za bilo koji indeks, pa mi poruka od susjeda ne treba.</p></details>
+<details><summary>Zašto proces smije ići preko granice b?</summary><p>Ako period počne u mom bloku, on je moj cijeli, i kad pređe u susjedni blok. Susjed taj dio preskoči u <code>prviPocetak</code>, pa se period ne broji dva puta.</p></details>
+<details><summary>Zašto <code>break</code> samo u <code>else</code> grani?</summary><p><code>else</code> znači pad, tj. ovdje počinje novi period. Ako je i ≥ b, taj novi period počinje u tuđem bloku i nije moj. Dok niz raste, nastavljam, jer je to još moj period.</p></details>
+<details><summary>Šta ako je cijeli blok tuđi rep?</summary><p><code>prviPocetak</code> vrati hi = b, pa <code>if (s &lt; b)</code> nije tačno i petlja se ne izvrši. Proces ostaje sa najDuzina = 0 i šalje LLONG_MAX, što ne mijenja rezultat. Primjer: sa 8 procesa P4 ima indekse 11–13 (0, 3, 9), a sve je to nastavak perioda od 9.</p></details>
+<details><summary>Zašto Allreduce za dužinu, a Reduce za početak?</summary><p>Dužinu mora znati svaki proces, jer poredi <code>najDuzina == duzina</code> da odluči šta šalje. Početak treba samo procesu 0, koji ispisuje.</p></details>
+<details><summary>Zašto se za vrijeme uzima MAX?</summary><p>Program je gotov tek kad završi najsporiji proces, pa je Tp njegovo vrijeme.</p></details>
+<details><summary>Može li bolje?</summary><p>Da. Ova verzija i dalje izračuna sva mjerenja, samo podijeljena na p procesa. Bolje je preskakati: kad znam da postoji period dužine L, tražim samo periode duže od L i preskačem dijelove gdje je pad. Tako se izračuna samo oko 7 % mjerenja.</p></details>
+
+<details class="full"><summary>Cijeli kod paralelne verzije (bez funkcija iz zadatka)</summary>
+<button id="copy">Kopiraj</button>
+<pre id="fullcode"></pre>
+<p class="note">Iznad ovoga u fajlu moraju stajati <code>mix</code>, <code>broj_mjerenja</code> i <code>mjerenje</code> iz teksta zadatka.</p>
+</details>
+</div></section>
+
+<script>
+{
+//GEN-START
+const T=[50,12,15,21,30,31,44,40,38,-10,-4,0,3,9,17,26,20,22,25,27,33,36,41];
+const N=23,P=3;
+const PRVI=[['hdr','long long prviPocetak(bool test, long long n, long long lo, long long hi)'],['hdr','{'],['s0','    long long s = lo;'],['if0','    if (s == 0) {'],['ret0','        return s;                              // P0 nema lijevog susjeda'],['','    }'],['rd','    int prije = dajMjerenje(test, s - 1, n);   // broj prije mog bloka'],['rd','    int x = dajMjerenje(test, s, n);           // moj prvi broj'],['wh','    while (x > prije) {                        // dok raste: tudji rep'],['inc','        s++;'],['ifh','        if (s >= hi) {'],['reth','            return hi;                         // cijeli blok je tudji rep'],['','        }'],['sh','        prije = x;'],['sh','        x = dajMjerenje(test, s, n);'],['','    }'],['ret','    return s;'],['','}']];
+const MAIN=[['init','MPI_Init(&argc, &argv);'],['init','int rank, size;'],['init','MPI_Comm_rank(MPI_COMM_WORLD, &rank);'],['init','MPI_Comm_size(MPI_COMM_WORLD, &size);'],['',''],['test','bool test = (argc > 1 && string(argv[1]) == "test");'],['n','long long n;'],['n','if (test) {'],['n','    n = 23;'],['n','} else {'],['n','    n = broj_mjerenja(SEED);'],['n','}'],['',''],['bar','MPI_Barrier(MPI_COMM_WORLD);'],['bar','double t0 = MPI_Wtime();'],['',''],['ab','// 1) Moj blok [a, b)'],['ab','long long a = rank * n / size;'],['ab','long long b = (rank + 1) * n / size;'],['',''],['pp','// 2) Preskoci tudji rep na pocetku bloka'],['pp','long long s = prviPocetak(test, n, a, b);'],['',''],['p0','// 3) Ista petlja kao u serijskoj verziji, samo od s'],['p0','long long najPocetak = LLONG_MAX;   // nemam period'],['p0','long long najDuzina = 0;'],['',''],['ifs','if (s < b) {'],['ini','    int prethodno = dajMjerenje(test, s, n);'],['ini','    long long trenutniPocetak = s;'],['ini','    long long trenutnaDuzina = 1;'],['ini','    najPocetak = s;'],['ini','    najDuzina = 1;'],['',''],['for','    for (long long i = s + 1; i < n; i++) {'],['x','        int x = dajMjerenje(test, i, n);'],['cmp','        if (x > prethodno) {'],['inc','            trenutnaDuzina++;                // period se nastavlja'],['els','        } else {'],['ifb','            if (i >= b) {'],['brk','                break;                       // novi period bi poceo u tudjem bloku: stajem'],['','            }'],['nov','            trenutniPocetak = i;             // novi period pocinje kod mene'],['nov','            trenutnaDuzina = 1;'],['','        }'],['rek','        if (trenutnaDuzina > najDuzina) {'],['rek2','            najDuzina = trenutnaDuzina;'],['rek2','            najPocetak = trenutniPocetak;'],['','        }'],['prv','        prethodno = x;'],['for','    }'],['ifs','}'],['',''],['dz','// 4) Najveca duzina (svi procesi je dobiju)'],['dz','long long duzina = 0;'],['dz','MPI_Allreduce(&najDuzina, &duzina, 1, MPI_LONG_LONG, MPI_MAX, MPI_COMM_WORLD);'],['',''],['kd','// 5) Najmanji pocetak medju periodima te duzine'],['kd','long long kandidat;'],['kd','if (najDuzina == duzina) {'],['kd','    kandidat = najPocetak;'],['kd','} else {'],['kd','    kandidat = LLONG_MAX;                    // nemam period te duzine'],['kd','}'],['mn','long long pocetak = 0;'],['mn','MPI_Reduce(&kandidat, &pocetak, 1, MPI_LONG_LONG, MPI_MIN, 0, MPI_COMM_WORLD);'],['',''],['tm','// 6) Vrijeme najsporijeg procesa'],['tm','double mojeVrijeme = MPI_Wtime() - t0;'],['tm','double Tp = 0;'],['tm','MPI_Reduce(&mojeVrijeme, &Tp, 1, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);'],['',''],['out','// 7) Ispis'],['out','if (rank == 0) {'],['out','    cout << "p = " << size << ", n = " << n << endl;'],['out','    cout << "Duzina = " << duzina << ", pocetak = " << pocetak << endl;'],['out','    cout << "Tp = " << Tp << " s" << endl;'],['out','}'],['out','MPI_Finalize();']];
+
+function gen(){
+  const fr=[],tails=[],glob={};
+  const pr=[0,1,2].map(r=>({r,a:Math.floor(r*N/P),b:Math.floor((r+1)*N/P),s:null,i:null,pv:null,tp:null,td:null,np:null,nd:null}));
+  const W=r=>`<span class="who" style="background:var(--p${r})">P${r}</span>`;
+  const F=(sec,fn,hl,o)=>fr.push(Object.assign({sec,fn,hl},o,{st:pr.map(p=>({...p})),tails:[...tails],glob:{...glob}}));
+
+  F('Priprema','main',['init','test','n'],{text:`Pokrenu se <b>3 procesa</b> i svaki izvršava isti <code>main</code>. Razlikuju se samo po <code>rank</code> (0, 1, 2), a <code>size</code> je 3. Argument je <code>test</code>, pa je <b>n = 23</b> i brojevi dolaze iz niza TEST.`});
+  F('Priprema','main',['bar'],{text:`<code>MPI_Barrier</code> čeka da sva tri procesa dođu do ove linije. Tek tada svi zajedno uzmu <code>t0 = MPI_Wtime()</code>, pa se mjeri samo pravi posao.`});
+  F('Korak 1 · blokovi','main',['ab'],{text:`Svaki proces sam izračuna svoj blok [a, b), bez ikakve poruke:<br>${W(0)} a = 0·23/3 = <b>0</b>, b = 23/3 = <b>7</b> → indeksi 0–6<br>${W(1)} a = <b>7</b>, b = 46/3 = <b>15</b> → indeksi 7–14<br>${W(2)} a = <b>15</b>, b = 69/3 = <b>23</b> → indeksi 15–22<br>Prvo se množi pa dijeli (cjelobrojno). Boja ispod ćelije pokazuje čiji je indeks.`});
+
+  for(const p of pr){
+    const sec='Korak 2 · prviPocetak',r=p.r;
+    F(sec,'prvi',['hdr','s0'],{proc:r,marks:{[p.a]:'s'},text:`${W(r)} Poziva <code>prviPocetak(test, n, ${p.a}, ${p.b})</code>: lo = ${p.a}, hi = ${p.b}. Kreće sa <b>s = lo = ${p.a}</b>.`});
+    if(p.a===0){p.s=0;F(sec,'prvi',['if0','ret0'],{proc:r,marks:{0:'s'},text:`${W(r)} <code>s == 0</code> je tačno: P0 nema lijevog susjeda, pa ne može imati tuđi rep. <b>return 0</b>.`});continue;}
+    let s=p.a,prije=T[s-1],x=T[s];
+    F(sec,'prvi',['if0','rd'],{proc:r,cmp:[s-1,s],marks:{[s]:'s'},text:`${W(r)} s nije 0, pa ide dalje.<br><b>prije = T[${s-1}] = ${prije}</b> (zadnji broj lijevog susjeda, smijem ga izračunati sama)<br><b>x = T[${s}] = ${x}</b> (moj prvi broj)`});
+    for(;;){
+      if(x>prije){
+        const ox=x,op=prije;tails.push(s);s++;
+        if(s>=p.b){F(sec,'prvi',['wh','inc','ifh','reth'],{proc:r,text:`${W(r)} ${ox} &gt; ${op}? da → tuđi rep. s++ → ${s} ≥ hi: cijeli blok je tuđi rep. <b>return hi</b>.`});s=p.b;break;}
+        prije=x;x=T[s];
+        F(sec,'prvi',['wh','inc','ifh','sh'],{proc:r,cmp:[s-1,s],marks:{[s]:'s'},text:`${W(r)} <code>while (x &gt; prije)</code>: ${ox} &gt; ${op}? <b>da</b> → niz raste preko granice, pa je T[${s-1}] = ${ox} <b>rep tuđeg perioda</b> (precrtan). s++ → ${s}. Novi par: prije = ${prije}, x = T[${s}] = ${x}.`});
+      }else{
+        F(sec,'prvi',['wh','ret'],{proc:r,cmp:[s-1,s],marks:{[s]:'s'},text:`${W(r)} <code>while (x &gt; prije)</code>: ${x} &gt; ${prije}? <b>ne</b> → pad, pa na ${s} počinje novi period, <b>moj</b>. <b>return ${s}</b>.`+(s===p.a?' Tuđeg repa nije bilo.':` Indeks ${s-1} je rep perioda koji je počeo lijevo. Njega prati proces kod kojeg je počeo.`)});
+        break;
+      }
+    }
+    p.s=s;
+  }
+  F('Korak 2 · prviPocetak','main',['pp'],{text:`Sva tri procesa znaju odakle kreću: ${W(0)} s = 0, ${W(1)} s = 7, ${W(2)} s = 16.`});
+
+  pr.forEach(p=>{p.np=-1;p.nd=0});
+  F('Korak 3 · petlja','main',['p0'],{text:`Prije petlje svaki proces stavi rekord na „nemam ništa“: <b>najDuzina = 0</b>, <b>najPocetak = LLONG_MAX</b> (∞). To ostaje samo ako je cijeli blok tuđi rep.<br><br>Petlja je ista kao u serijskoj verziji. Razlike su: kreće od <b>s</b>, a ne od 0, i ima jedan novi <code>if (i &gt;= b) break;</code>.<br>Procesi rade istovremeno, a ovdje ih gledamo jednog po jednog.`});
+  for(const p of pr){
+    const r=p.r,sec=`Korak 3 · petlja P${r}`,b=p.b;
+    if(!(p.s<b)){F(sec,'main',['ifs'],{proc:r,text:`${W(r)} s &lt; b nije tačno: cijeli blok je tuđi rep, petlja se ne izvrši.`});continue;}
+    p.pv=T[p.s];p.tp=p.s;p.td=1;p.np=p.s;p.nd=1;
+    F(sec,'main',['ifs','ini'],{proc:r,cur:[p.s,p.s],marks:{[p.s]:'s'},text:`${W(r)} s = ${p.s} &lt; b = ${b}, ulazim. <b>prethodno = T[${p.s}] = ${p.pv}</b>. Rast koji traje počinje na ${p.s} i ima dužinu 1, a rekord je za sad isto (${p.s}, 1).`});
+    let i;
+    for(i=p.s+1;i<N;i++){
+      p.i=i;const x=T[i],pv=p.pv;let t=`${W(r)} <b>i = ${i}</b>, x = T[${i}] = ${x}. `,hl=['for','x','cmp'],brk=false;
+      if(x>pv){p.td++;hl.push('inc');t+=`${x} &gt; ${pv}? <b>da</b> → rast se nastavlja, trenutnaDuzina = ${p.td}.`+(i>=b?` i = ${i} je već izvan mog bloka (moj zadnji indeks je ${b-1}), ali period je počeo kod mene, pa idem dalje.`:'');}
+      else{hl.push('els','ifb');
+        if(i>=b){hl.push('brk');t+=`${x} &gt; ${pv}? <b>ne</b> → pad, novi period bi počeo na ${i}. i ≥ b (${i} ≥ ${b}): to je tuđi blok, period nije moj. <b>break</b>.`;brk=true;}
+        else{hl.push('nov');p.tp=i;p.td=1;t+=`${x} &gt; ${pv}? <b>ne</b> → pad. i ≥ b? ${i} ≥ ${b} ne → novi period počinje kod mene: trenutni = (${i}, 1).`;}
+      }
+      if(brk){F(sec,'main',hl,{proc:r,cmp:[i-1,i],cur:[p.tp,i-1],marks:{[i]:'i'},text:t});break;}
+      hl.push('rek');
+      if(p.td>p.nd){p.nd=p.td;p.np=p.tp;hl.push('rek2');t+=` ${p.td} &gt; ${p.nd-1}? da → <b>novi rekord (${p.np}, ${p.nd})</b>.`;}
+      else t+=` Rekord: ${p.td} &gt; ${p.nd}? ne, ostaje (${p.np}, ${p.nd}).`;
+      hl.push('prv');p.pv=x;
+      F(sec,'main',hl,{proc:r,cmp:[i-1,i],cur:[p.tp,i],marks:{[i]:'i'},text:t});
+    }
+    if(i>=N){p.i=N;F(sec,'main',['for'],{proc:r,cur:[p.tp,N-1],text:`${W(r)} i++ → 23. Uslov <code>i &lt; n</code> (23 &lt; 23) nije tačan: kraj niza. Rekord ostaje (${p.np}, ${p.nd}).`});}
+    F(sec,'main',['for','ifs'],{proc:r,text:`${W(r)} Gotov: <b>najDuzina = ${p.nd}, najPocetak = ${p.np}</b>.`+(r===1?` Period ${p.np}…${p.np+p.nd-1} je prešao u blok P2. P2 je indeks 15 preskočio u <code>prviPocetak</code>, pa se ovaj period broji samo jednom.`:'')});
+  }
+
+  const D=Math.max(...pr.map(p=>p.nd));glob.d=D;
+  F('Korak 4 · dužina','main',['dz'],{text:pr.map(p=>`${W(p.r)} najDuzina ${p.nd}, najPocetak ${p.np}`).join('<br>')+`<br><br><code>MPI_Allreduce MAX</code> od (${pr.map(p=>p.nd).join(', ')}) → <b>duzina = ${D}</b>, i to dobiju svi. Mora biti <b>All</b>reduce, jer u sljedećem koraku svaki proces poredi svoju dužinu sa ukupnom.`});
+  const kand=pr.map(p=>p.nd===D?p.np:-1);
+  F('Korak 5 · početak','main',['kd'],{text:pr.map((p,i)=>`${W(p.r)} najDuzina == ${D}? ${p.nd===D?`da → kandidat = <b>${p.np}</b>`:'ne → kandidat = LLONG_MAX (∞)'}`).join('<br>')});
+  const poc=Math.min(...kand.filter(v=>v>=0));
+  F('Korak 5 · početak','main',['mn'],{fin:[poc,poc+D-1],text:`<code>MPI_Reduce MIN</code> na proces 0: min(${kand.map(v=>v<0?'∞':v).join(', ')}) → <b>pocetak = ${poc}</b>. Dovoljan je obični Reduce, jer rezultat treba samo P0. Pobjednik je period [${poc}..${poc+D-1}].`});
+  F('Korak 6 · vrijeme','main',['tm'],{fin:[poc,poc+D-1],text:`Svaki proces izmjeri svoje vrijeme od <code>t0</code>. <code>Reduce MAX</code> → Tp je vrijeme <b>najsporijeg</b> procesa, jer program nije gotov dok i on ne završi.`});
+  F('Korak 7 · ispis','main',['out'],{fin:[poc,poc+D-1],text:`Ispisuje samo rank 0:<pre>p = 3, n = 23\nDuzina = ${D}, pocetak = ${poc}\nTp = ... s</pre>Isto kao serijska verzija: <b>${D} / ${poc}</b>.`});
+  return fr;
+}
+//GEN-END
+const FULLCODE="#include <mpi.h>\n#include <iostream>\n#include <string>\n#include <climits>\nusing namespace std;\n\nconst int SEED = 136;   // zadnje 4 cifre broja indeksa\n\nconst int TEST[23] = { 50, 12, 15, 21, 30, 31, 44, 40, 38, -10, -4,\n                       0, 3, 9, 17, 26, 20, 22, 25, 27, 33, 36, 41 };\n\n// Vraca i-to mjerenje: iz test niza ili iz funkcije iz zadatka.\nint dajMjerenje(bool test, long long i, long long n)\n{\n    if (test) {\n        return TEST[i];\n    } else {\n        return mjerenje(i, n, SEED);\n    }\n}\n\n// Period pripada procesu u cijem bloku POCINJE.\n// Ako niz na pocetku mog bloka jos raste, to je rep perioda koji je poceo lijevo:\n// preskacem ga. Vraca indeks gdje pocinje moj prvi period.\nlong long prviPocetak(bool test, long long n, long long lo, long long hi)\n{\n    long long s = lo;\n    if (s == 0) {\n        return s;                              // P0 nema lijevog susjeda\n    }\n    int prije = dajMjerenje(test, s - 1, n);   // broj prije mog bloka\n    int x = dajMjerenje(test, s, n);           // moj prvi broj\n    while (x > prije) {                        // dok raste: tudji rep\n        s++;\n        if (s >= hi) {\n            return hi;                         // cijeli blok je tudji rep\n        }\n        prije = x;\n        x = dajMjerenje(test, s, n);\n    }\n    return s;\n}\n\nint main(int argc, char* argv[])\n{\n    MPI_Init(&argc, &argv);\n    int rank, size;\n    MPI_Comm_rank(MPI_COMM_WORLD, &rank);\n    MPI_Comm_size(MPI_COMM_WORLD, &size);\n\n    bool test = (argc > 1 && string(argv[1]) == \"test\");\n    long long n;\n    if (test) {\n        n = 23;\n    } else {\n        n = broj_mjerenja(SEED);\n    }\n\n    MPI_Barrier(MPI_COMM_WORLD);\n    double t0 = MPI_Wtime();\n\n    // 1) Moj blok [a, b)\n    long long a = rank * n / size;\n    long long b = (rank + 1) * n / size;\n\n    // 2) Preskoci tudji rep na pocetku bloka\n    long long s = prviPocetak(test, n, a, b);\n\n    // 3) Ista petlja kao u serijskoj verziji, samo od s\n    long long najPocetak = LLONG_MAX;   // nemam period\n    long long najDuzina = 0;\n\n    if (s < b) {\n        int prethodno = dajMjerenje(test, s, n);\n        long long trenutniPocetak = s;\n        long long trenutnaDuzina = 1;\n        najPocetak = s;\n        najDuzina = 1;\n\n        for (long long i = s + 1; i < n; i++) {\n            int x = dajMjerenje(test, i, n);\n            if (x > prethodno) {\n                trenutnaDuzina++;                // period se nastavlja\n            } else {\n                if (i >= b) {\n                    break;                       // novi period bi poceo u tudjem bloku: stajem\n                }\n                trenutniPocetak = i;             // novi period pocinje kod mene\n                trenutnaDuzina = 1;\n            }\n            if (trenutnaDuzina > najDuzina) {\n                najDuzina = trenutnaDuzina;\n                najPocetak = trenutniPocetak;\n            }\n            prethodno = x;\n        }\n    }\n\n    // 4) Najveca duzina (svi procesi je dobiju)\n    long long duzina = 0;\n    MPI_Allreduce(&najDuzina, &duzina, 1, MPI_LONG_LONG, MPI_MAX, MPI_COMM_WORLD);\n\n    // 5) Najmanji pocetak medju periodima te duzine\n    long long kandidat;\n    if (najDuzina == duzina) {\n        kandidat = najPocetak;\n    } else {\n        kandidat = LLONG_MAX;                    // nemam period te duzine\n    }\n    long long pocetak = 0;\n    MPI_Reduce(&kandidat, &pocetak, 1, MPI_LONG_LONG, MPI_MIN, 0, MPI_COMM_WORLD);\n\n    // 6) Vrijeme najsporijeg procesa\n    double mojeVrijeme = MPI_Wtime() - t0;\n    double Tp = 0;\n    MPI_Reduce(&mojeVrijeme, &Tp, 1, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);\n\n    // 7) Ispis\n    if (rank == 0) {\n        cout << \"p = \" << size << \", n = \" << n << endl;\n        cout << \"Duzina = \" << duzina << \", pocetak = \" << pocetak << endl;\n        cout << \"Tp = \" << Tp << \" s\" << endl;\n    }\n\n    MPI_Finalize();\n    return 0;\n}\n";
+const FR=gen();
+const $=id=>document.getElementById(id);
+const CODES={main:MAIN,prvi:PRVI},NAMES={main:'main',prvi:'prviPocetak'};
+const own=i=>i<7?0:i<15?1:2;
+let cur=0,timer=null;
+const secs=[];FR.forEach((f,i)=>{const g=f.sec.split(' · ')[0];if(!secs.length||secs[secs.length-1].g!==g)secs.push({g,i})});
+$('chips').innerHTML=secs.map(s=>`<button data-i="${s.i}">${s.g}</button>`).join('');
+$('rng').max=FR.length-1;
+function render(){
+  const f=FR[cur];
+  $('sec').textContent=f.sec;$('cnt').textContent=`korak ${cur+1} / ${FR.length}`;$('rng').value=cur;
+  const found={};f.st.forEach(p=>{if(p.nd>0&&p.np>=0)for(let i=p.np;i<p.np+p.nd;i++)found[i]=p.r});
+  const inR=(a,i)=>a&&i>=a[0]&&i<=a[1];
+  $('arr').innerHTML=T.map((v,i)=>{
+    const o=own(i),fc=found[i];let c='box';
+    if(inR(f.cur,i))c+=' win';if(f.cmp&&f.cmp.includes(i))c+=' cmp';
+    if(f.tails.includes(i))c+=' tail';if(inR(f.fin,i))c+=' fin';
+    const st=fc!==undefined?`background:color-mix(in srgb,var(--p${fc}) 30%,var(--code))`:'';
+    const m=f.marks&&f.marks[i]!==undefined?f.marks[i]:'';
+    return `<div class="cell"><div class="mk">${m}</div><div class="idx">${i}</div><div class="${c}" style="${st}">${v}</div><div class="own" style="background:var(--p${o})"></div></div>`}).join('');
+  const code=CODES[f.fn];
+  $('tabs').innerHTML=Object.keys(NAMES).map(k=>`<span class="${k===f.fn?'on':''}">${NAMES[k]}</span>`).join('');
+  $('lines').innerHTML=code.map(([t,l])=>`<div class="ln${t&&f.hl.includes(t)?' hl':''}">${l.replace(/&/g,'&amp;').replace(/</g,'&lt;')||' '}</div>`).join('');
+  const box=$('lines'),h=box.querySelector('.hl');if(h)box.scrollTop=Math.max(0,h.offsetTop-box.offsetTop-90);
+  $('expl').innerHTML=f.text;
+  const fm=v=>v===null?'—':v;
+  $('tb').innerHTML=f.st.map(p=>`<tr class="${f.proc===p.r?'act':''}"><td><span class="dot" style="background:var(--p${p.r})"></span>P${p.r}</td><td>[${p.a}, ${p.b})</td><td>${fm(p.s)}</td><td>${fm(p.i)}</td><td>${fm(p.pv)}</td><td>${p.tp===null?'—':`(${p.tp}, ${p.td})`}</td><td>${p.nd===null?'—':p.np<0?'(∞, 0)':`(${p.np}, ${p.nd})`}</td></tr>`).join('');
+  const g=f.sec.split(' · ')[0];document.querySelectorAll('#chips button').forEach(b=>b.classList.toggle('on',b.textContent===g));
+}
+const go=i=>{cur=Math.max(0,Math.min(FR.length-1,i));render()};
+const stop=()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='▶ Pusti'}};
+$('prev').onclick=()=>{stop();go(cur-1)};$('next').onclick=()=>{stop();go(cur+1)};
+$('rng').oninput=e=>{stop();go(+e.target.value)};
+$('chips').onclick=e=>{const b=e.target.closest('button');if(b){stop();go(+b.dataset.i)}};
+$('play').onclick=()=>{if(timer)return stop();if(cur>=FR.length-1)go(0);$('play').textContent='❚❚ Pauza';timer=setInterval(()=>{if(cur>=FR.length-1)stop();else go(cur+1)},2200)};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowRight'){stop();go(cur+1)}if(e.key==='ArrowLeft'){stop();go(cur-1)}});
+$('fullcode').textContent=FULLCODE;
+$('copy').onclick=()=>{navigator.clipboard.writeText($('fullcode').textContent).then(()=>{$('copy').textContent='Kopirano'},()=>{$('copy').textContent='Označi i kopiraj ručno'})};
+render();
+}
+</script>
+</body>
+</html>
