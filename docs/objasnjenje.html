@@ -86,8 +86,8 @@ tr.me td{background:var(--win)}
 <h1>Najduži period rasta: moje rješenje</h1>
 <p class="lead">Svaki proces sam računa mjerenja svog bloka, traži samo periode duže od najboljeg i preskače sve do prvog pada. Procesi povremeno razmijene najbolju dužinu, a na kraju Allreduce i Reduce daju rezultat.</p>
 <div class="figs">
-<div class="fg key"><b>6,9 %</b><span>mjerenja izračunato serijski</span></div>
-<div class="fg"><b>0,034 s</b><span>serijski, umjesto 0,805 s</span></div>
+<div class="fg key"><b>6,9 %</b><span>mjerenja izračunato (p = 1)</span></div>
+<div class="fg"><b>0,035 s</b><span>p = 1, a serijska petlja 0,664 s</span></div>
 <div class="fg"><b>0,021 s</b><span>paralelno, p = 2</span></div>
 <div class="fg"><b>7 / 9</b><span>test niz, za svako p od 1 do 8</span></div>
 </div>
@@ -265,12 +265,12 @@ MPI_Reduce(&amp;izracunato, &amp;ukupnoIzracunato, 1, MPI_LONG_LONG,
 <table class="stack">
 <thead><tr><th>Verzija</th><th class="n">Izračunato</th><th class="n">p = 1</th><th class="n">p = 2</th></tr></thead>
 <tbody>
-<tr><td data-l="Verzija">Obična petlja kroz sva mjerenja</td><td class="n" data-l="Izračunato">100 %</td><td class="n" data-l="p = 1">0,805 s</td><td class="n" data-l="p = 2">0,417 s</td></tr>
+<tr><td data-l="Verzija">Serijska: jedan prolaz kroz sva mjerenja</td><td class="n" data-l="Izračunato">100 %</td><td class="n" data-l="p = 1">0,664 s</td><td class="n" data-l="p = 2">–</td></tr>
 <tr><td data-l="Verzija">Proces 0 računa sve, pa Scatterv</td><td class="n" data-l="Izračunato">100 %</td><td class="n" data-l="p = 1">0,994 s</td><td class="n" data-l="p = 2">0,901 s</td></tr>
 <tr class="me"><td data-l="Verzija">Preskakanje + dijeljenje praga</td><td class="n" data-l="Izračunato">6,9 % / 7,9 %</td><td class="n" data-l="p = 1">0,035 s</td><td class="n" data-l="p = 2">0,021 s</td></tr>
 </tbody></table>
 </div>
-<p style="margin-top:14px">Ubrzanje u odnosu na moju serijsku verziju (T₁ = 0,034 s): S = 0,034 / 0,021 ≈ 1,7, efikasnost E = S / p ≈ 0,83. U odnosu na običnu serijsku petlju (0,805 s) to je oko 39 puta brže.</p>
+<p style="margin-top:14px">Ubrzanje u odnosu na serijsku verziju (T₁ = 0,664 s): S = 0,664 / 0,021 ≈ 32, jer paralelna verzija koristi i bolji algoritam. Samo od paralelizacije (isti algoritam, p = 1 naspram p = 2): 0,035 / 0,021 ≈ 1,7, efikasnost ≈ 0,83.</p>
 <p class="note">Izračunatih mjerenja ima više što je više procesa (7,9 % sa p = 2, 12,5 % sa p = 8), jer svaki proces kreće sa pragom 0 dok ne stigne prva razmjena. Na svom računaru izmjeri p = 1, 2, 4 i 8.</p>
 </div></section>
 
