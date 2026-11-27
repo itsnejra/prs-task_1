@@ -33,83 +33,61 @@ int mjerenje(long long i, long long n, int seed)
 #include <iostream>
 #include <string>
 #include <chrono>
-#include <climits>
 using namespace std;
 
-const int SEED = 136;   // zadnje 4 cifre broja indeksa (provjeri svoj!)
+const int SEED = 136;   // zadnje 4 cifre broja indeksa
 
 const int TEST[23] = { 50, 12, 15, 21, 30, 31, 44, 40, 38, -10, -4,
                        0, 3, 9, 17, 26, 20, 22, 25, 27, 33, 36, 41 };
 
-// Preskakanje tudjeg repa: ako niz na pocetku bloka jos raste,
-// taj period je poceo kod procesa lijevo. Vraca prvi indeks koji je pocetak perioda.
-template <class F>
-long long prviPocetak(F vr, long long lo, long long hi)
+// Vraca i-to mjerenje: iz test niza ili iz funkcije iz zadatka.
+int dajMjerenje(bool test, long long i, long long n)
 {
-    long long s = lo;
-    if (s == 0 || s >= hi) return s;
-    int prije = vr(s - 1), x = vr(s);
-    while (x > prije) {
-        if (++s >= hi) return hi;              // cijeli blok je tudji rep
-        prije = x;
-        x = vr(s);
-    }
-    return s;
-}
-
-// Trazi periode koji POCINJU u [s, granica) i duzi su od praga.
-// Period smije zavrsiti iza granice (sve do n).
-// Kad nadje duzi period, zapamti ga i prag postane njegova duzina.
-template <class F>
-void trazi(F vr, long long& s, long long granica, long long n,
-           long long& prag, long long& najDuz, long long& najPoc)
-{
-    while (s < granica && s + prag < n) {
-        long long j = s + prag;                // zadnji element prozora duzine prag+1
-        int desno = vr(j);
-        while (j > s) {                        // idi unazad dok niz raste
-            int lijevo = vr(j - 1);
-            if (!(desno > lijevo)) break;      // pad izmedju j-1 i j
-            desno = lijevo;
-            j--;
-        }
-        if (j == s) {                          // cijeli prozor raste: nasli smo duzi period
-            long long k = s + prag;
-            int x = vr(k);
-            while (k + 1 < n) {                // produzi naprijed koliko ide
-                int y = vr(k + 1);
-                if (!(y > x)) break;
-                x = y; k++;
-            }
-            najDuz = k - s + 1;
-            najPoc = s;
-            prag = najDuz;
-            s = k + 1;
-        } else {
-            s = j;                             // skok na mjesto pada
-        }
+    if (test) {
+        return TEST[i];
+    } else {
+        return mjerenje(i, n, SEED);
     }
 }
 
 int main(int argc, char* argv[])
 {
+    // Da li je program pokrenut sa "test"?
     bool test = (argc > 1 && string(argv[1]) == "test");
-    long long n = test ? 23 : broj_mjerenja(SEED);
 
-    long long izracunato = 0;
-    auto vr = [&](long long i) -> int {
-        izracunato++;
-        return test ? TEST[i] : mjerenje(i, n, SEED);
-    };
+    // Koliko ima mjerenja
+    long long n;
+    if (test) {
+        n = 23;                       // test niz ima 23 mjerenja
+    } else {
+        n = broj_mjerenja(SEED);      // prava mjerenja, oko 50 miliona
+    }
 
-    auto t0 = chrono::steady_clock::now();
-    long long s = 0, prag = 0, najDuz = 0, najPoc = LLONG_MAX;
-    trazi(vr, s, n, n, prag, najDuz, najPoc);         // cijeli niz je jedan blok
+    auto t0 = chrono::steady_clock::now();      // pocetak mjerenja vremena
+
+    int prethodno = dajMjerenje(test, 0, n);    // prvo mjerenje
+    long long trenutniPocetak = 0, trenutnaDuzina = 1;   // rast koji upravo traje
+    long long najPocetak = 0, najDuzina = 1;             // rekord do sada
+
+    for (long long i = 1; i < n; i++) {
+        int x = dajMjerenje(test, i, n);        // i-to mjerenje
+        if (x > prethodno) {
+            trenutnaDuzina++;                   // raste: brojac + 1
+        } else {
+            trenutniPocetak = i;                // ne raste: novi rast pocinje ovdje
+            trenutnaDuzina = 1;
+        }
+        if (trenutnaDuzina > najDuzina) {       // novi rekord (strogo vece: kod jednakih ostaje raniji)
+            najDuzina = trenutnaDuzina;
+            najPocetak = trenutniPocetak;
+        }
+        prethodno = x;
+    }
+
     double T1 = chrono::duration<double>(chrono::steady_clock::now() - t0).count();
 
     cout << "n = " << n << endl;
-    cout << "Duzina = " << najDuz << ", pocetak = " << najPoc << endl;
-    cout << "Izracunato mjerenja: " << izracunato << " (" << 100.0 * izracunato / n << " %)" << endl;
+    cout << "Duzina = " << najDuzina << ", pocetak = " << najPocetak << endl;
     cout << "T1 = " << T1 << " s" << endl;
     return 0;
 }

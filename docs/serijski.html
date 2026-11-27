@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Serijska verzija korak po korak</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: a study sheet for an oral defence, calm and exact
+   IDEA a tally sheet: a counter moves along the row of readings, the record is marked in red
+   PICTURE the stepper: highlighted code line, the 23 readings with pointers, live variables
+   COLOUR white ground, ink #101418, warm yellow for what just changed, blue for the current run, red for the record
+   TYPE Manrope 800 + Manrope, JetBrains Mono for code
+   LAYOUT title, then stepper full width (code left, explanation right), array strip, then the full table and the defence text */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5a636e,#9aa4ae);--line:light-dark(#e3e6ea,#2a3038);--panel:light-dark(#f5f6f8,#171c22);--yel:light-dark(#fff1b8,#4a4020);--yelink:light-dark(#5c4300,#ffe08a);--run:light-dark(#d9e8fb,#1d3550);--runink:light-dark(#0c447c,#b5d4f4);--red:light-dark(#d7263d,#ff5c6c)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3.5vw,48px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.6vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(22px,2.8vw,28px);line-height:1.15;margin:0 0 12px;font-weight:800}
+p{margin:0 0 12px;max-width:72ch}
+.lead{font-size:17px;color:var(--mut)}
+.stage{background:var(--panel);border-block:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;align-items:start}
+.code{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 0;font:13.5px/1.6 "JetBrains Mono",ui-monospace,monospace;overflow-x:auto}
+.ln{display:flex;gap:12px;padding:0 12px;white-space:pre}
+.ln b{font-weight:400;color:var(--mut);min-width:20px;text-align:right}
+.ln.hl{background:var(--yel);color:var(--yelink)}
+.side{display:flex;flex-direction:column;gap:12px}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.head strong{font-size:18px}
+.head span{font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums}
+.txt{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:17px;min-height:110px}
+.vars{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:8px}
+.v{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.v small{display:block;font-size:13px;color:var(--mut)}
+.v b{font:600 17px "JetBrains Mono",monospace}
+.v.new{background:var(--yel);border-color:transparent}
+.v.new b,.v.new small{color:var(--yelink)}
+.arr{display:grid;grid-template-columns:repeat(23,minmax(0,1fr));gap:3px;margin-top:4px;padding-bottom:8px}
+.cell{text-align:center;font:600 13px "JetBrains Mono",monospace;padding:8px 0;border-radius:6px;background:var(--bg);border:1px solid var(--line);position:relative}
+.cell.run{background:var(--run);color:var(--runink);border-color:transparent}
+.cell.cur{outline:2.5px solid var(--ink);outline-offset:1px}
+.cell.rec::after{content:"";position:absolute;left:2px;right:2px;bottom:-7px;height:4px;border-radius:2px;background:var(--red)}
+.idx,.ptr{display:grid;grid-template-columns:repeat(23,minmax(0,1fr));gap:3px;text-align:center;font-size:12px}
+.idx{color:var(--mut);margin-top:10px}
+.ptr{min-height:20px;font-weight:700}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin-top:10px}
+.leg i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.nav .sp{flex:1}
+button{font:600 15px Manrope,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible{outline:3px solid #ffd84a;outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:13px;color:var(--mut);font-weight:700}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--panel)}
+tr.on td{background:var(--yel);color:var(--yelink)}
+td .r{color:var(--red);font-weight:700}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(22em,1fr));gap:16px 32px}
+.box{border-top:2px solid var(--ink);padding-top:10px}
+.say{font-size:18px;line-height:1.6;border-left:4px solid var(--red);padding:4px 0 4px 16px;margin:0;max-width:75ch}
+.note{font-size:14px;color:var(--mut)}
+code{font-family:"JetBrains Mono",monospace;font-size:.92em}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.cell{font-size:12px;padding:7px 0}table{font-size:13px}th,td{padding:6px 4px}}
+@media(prefers-reduced-motion:no-preference){.cell{transition:background .2s}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Serijska verzija, liniju po liniju</h1>
+<p class="lead">Program prolazi kroz sva mjerenja i pamti dvije stvari: rast koji upravo traje i rekord. Ovdje ga pratiš na test nizu iz zadatka, gdje je tačan rezultat dužina 7, početak 9.</p>
+</div></header>
+
+<section class="band stage"><div class="wrap">
+<div class="grid">
+<div class="code" id="code" aria-label="Kod serijske verzije"></div>
+<div class="side">
+<div class="head"><strong id="where"></strong><span id="pos"></span></div>
+<div class="txt" id="txt" aria-live="polite"></div>
+<div class="vars" id="vars"></div>
+</div>
+</div>
+<div class="scroll"><div style="min-width:600px">
+<div class="ptr" id="ptr"></div>
+<div class="arr" id="arr"></div>
+<div class="idx" id="idx"></div>
+</div></div>
+<div class="leg">
+<span><i style="background:var(--run)"></i>rast koji upravo traje</span>
+<span><i style="outline:2.5px solid var(--ink);outline-offset:-2px"></i>trenutno mjerenje x</span>
+<span><i style="background:var(--red)"></i>rekord do sada</span>
+<span><i style="background:var(--yel)"></i>upravo promijenjeno</span>
+</div>
+<div class="nav">
+<button type="button" id="back">Nazad</button>
+<button type="button" class="pri" id="next">Dalje</button>
+<button type="button" id="nexti">Sljedeći i</button>
+<span class="sp"></span>
+<button type="button" id="reset">Ispočetka</button>
+</div>
+<p class="note" style="margin-top:12px">Strelice ← → listaju linije. Klik na red u tabeli ispod skače na taj krug petlje.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Cijela petlja u jednoj tabeli</h2>
+<div class="scroll">
+<table>
+<thead><tr><th class="n">i</th><th class="n">x</th><th class="n">prethodno</th><th>x &gt; prethodno?</th><th>trenutni rast (početak, dužina)</th><th>rekord (početak, dužina)</th></tr></thead>
+<tbody id="tb"></tbody>
+</table>
+</div>
+<p class="note" style="margin-top:10px">Na i = 14 trenutni rast je dužine 6, jednak rekordu, pa se rekord ne mijenja. Na i = 22 rast od 16 dostigne 7, ali 7 &gt; 7 nije tačno, pa ostaje početak 9.</p>
+</div></section>
+
+<section class="band stage"><div class="wrap">
+<h2>Šta reći asistentu</h2>
+<p class="say">Idem kroz sva mjerenja i pamtim rast koji upravo traje i rekord. Ako je mjerenje veće od prethodnog, trenutni rast se produži za jedan; ako nije, novi rast počinje na tom mjestu. Kad je trenutni rast strogo duži od rekorda, postaje novi rekord. Zbog strogog poređenja kod jednakih dužina ostaje raniji početak.</p>
+<div class="two" style="margin-top:24px">
+<div class="box"><strong>dajMjerenje(test, i, n)</strong><p>Vraća i-to mjerenje. U test načinu je to <code>TEST[i]</code>, inače <code>mjerenje(i, n, SEED)</code> iz zadatka.</p></div>
+<div class="box"><strong>n</strong><p>Broj mjerenja: 23 za test niz, inače <code>broj_mjerenja(SEED)</code>, za seed 136 to je 50.000.039.</p></div>
+<div class="box"><strong>Strogo veće</strong><p><code>x &gt; prethodno</code>: dva ista broja prekidaju rast, kako zadatak traži.</p></div>
+<div class="box"><strong>T₁</strong><p>Vrijeme ove verzije je referenca za ubrzanje S = T₁ / Tₚ paralelne verzije.</p></div>
+</div>
+</div></section>
+
+<script>
+{
+const A=[50,12,15,21,30,31,44,40,38,-10,-4,0,3,9,17,26,20,22,25,27,33,36,41],n=23;
+const CODE=['bool test = (argc > 1 && string(argv[1]) == "test");','long long n;','if (test) {','    n = 23;','} else {','    n = broj_mjerenja(SEED);','}','auto t0 = chrono::steady_clock::now();','int prethodno = dajMjerenje(test, 0, n);','long long trenutniPocetak = 0, trenutnaDuzina = 1;','long long najPocetak = 0, najDuzina = 1;','for (long long i = 1; i < n; i++) {','    int x = dajMjerenje(test, i, n);','    if (x > prethodno) {','        trenutnaDuzina++;','    } else {','        trenutniPocetak = i;','        trenutnaDuzina = 1;','    }','    if (trenutnaDuzina > najDuzina) {','        najDuzina = trenutnaDuzina;','        najPocetak = trenutniPocetak;','    }','    prethodno = x;','}','double T1 = ... - t0;','cout << "Duzina = " << najDuzina << ", pocetak = " << najPocetak;'];
+const V={};const S=[];const rows=[];
+const set=o=>{Object.assign(V,o);return Object.keys(o)};
+const E=(hl,txt,ch,o)=>S.push(Object.assign({hl,txt,ch:ch||[],v:Object.assign({},V)},o||{}));
+E([0],'Program je pokrenut kao serijski.exe test, pa je argv[1] = "test" i test = true.',set({test:'true'}),{w:'Priprema'});
+E([1,2,3],'test je tačan, pa je n = 23. Bez riječi test bilo bi n = broj_mjerenja(SEED) = 50.000.039.',set({n:23}),{w:'Priprema'});
+E([7],'t0 pamti trenutno vrijeme. Na kraju računamo koliko je trajalo.',[],{w:'Priprema'});
+E([8],'prethodno = dajMjerenje(test, 0, n). Pošto je test tačan, to je TEST[0] = 50, prvo mjerenje.',set({prethodno:50}),{w:'Priprema',cur:0});
+E([9,10],'Prvo mjerenje je samo za sebe period dužine 1. Trenutni rast i rekord počinju na 0, dužine 1.',set({trenutniPocetak:0,trenutnaDuzina:1,najPocetak:0,najDuzina:1}),{w:'Priprema',cur:0});
+for(let i=1;i<n;i++){
+  const w='Krug i = '+i;
+  E([11],'i = '+i+'. Je li '+i+' < 23? Da, ulazimo u petlju.',set({i}),{w,i});
+  const x=A[i];E([12],'x = dajMjerenje(test, '+i+', n) = TEST['+i+'] = '+x+'.',set({x}),{w,i,cur:i});
+  const raste=x>V.prethodno;const pr=V.prethodno;
+  if(raste){E([13],'Je li x ('+x+') > prethodno ('+pr+')? DA, niz raste.',[],{w,i,cur:i});
+    const c=set({trenutnaDuzina:V.trenutnaDuzina+1});E([14],'trenutnaDuzina++ → '+V.trenutnaDuzina+'. Rast od '+V.trenutniPocetak+' je sada dug '+V.trenutnaDuzina+'.',c,{w,i,cur:i});}
+  else{E([13,15],'Je li x ('+x+') > prethodno ('+pr+')? NE, rast je prekinut, idemo u else.',[],{w,i,cur:i});
+    const c=set({trenutniPocetak:i,trenutnaDuzina:1});E([16,17],'Novi rast počinje ovdje: trenutniPocetak = '+i+', trenutnaDuzina = 1.',c,{w,i,cur:i});}
+  const rek=V.trenutnaDuzina>V.najDuzina;
+  if(rek){E([19],'Je li trenutnaDuzina ('+V.trenutnaDuzina+') > najDuzina ('+V.najDuzina+')? DA, novi rekord.',[],{w,i,cur:i});
+    const c=set({najDuzina:V.trenutnaDuzina,najPocetak:V.trenutniPocetak});E([20,21],'najDuzina = '+V.najDuzina+', najPocetak = '+V.najPocetak+'. Rekord je sada rast od '+V.najPocetak+', dug '+V.najDuzina+'.',c,{w,i,cur:i});}
+  else{E([19],'Je li trenutnaDuzina ('+V.trenutnaDuzina+') > najDuzina ('+V.najDuzina+')? NE'+(V.trenutnaDuzina===V.najDuzina?', jednaki su, a jednak nije rekord. Ostaje raniji početak '+V.najPocetak+'.':', rekord ostaje '+V.najDuzina+' od '+V.najPocetak+'.'),[],{w,i,cur:i});}
+  rows.push({i,x,pr,raste,tp:V.trenutniPocetak,td:V.trenutnaDuzina,np:V.najPocetak,nd:V.najDuzina,rek,start:null});
+  const c=set({prethodno:x});E([23],'prethodno = x = '+x+'. U sljedećem krugu poredimo sa njim.',c,{w,i,cur:i});
+}
+E([11],'i = 23. Je li 23 < 23? NE, petlja je gotova.',set({i:23}),{w:'Kraj'});
+E([25,26],'Ispis: Duzina = '+V.najDuzina+', pocetak = '+V.najPocetak+'. Tačno kao što zadatak traži za test niz.',[],{w:'Kraj'});
+S.forEach((s,k)=>{if(s.i&&rows[s.i-1].start===null)rows[s.i-1].start=k;});
+const $=id=>document.getElementById(id);
+$('code').innerHTML=CODE.map((t,i)=>`<div class="ln" data-l="${i}"><b>${i+1}</b><span></span></div>`).join('');
+document.querySelectorAll('.ln span').forEach((el,i)=>el.textContent=CODE[i]);
+$('idx').innerHTML=A.map((_,i)=>`<div>${i}</div>`).join('');
+$('tb').innerHTML=rows.map(r=>`<tr data-k="${r.start}"><td class="n">${r.i}</td><td class="n">${r.x}</td><td class="n">${r.pr}</td><td>${r.raste?'da':'ne, ispočetka'}</td><td>(${r.tp}, ${r.td})</td><td>${r.rek?'<span class="r">':''}(${r.np}, ${r.nd})${r.rek?'</span>':''}</td></tr>`).join('');
+const ORD=[['test','test'],['n','n'],['i','i'],['x','x'],['prethodno','prethodno'],['trenutniPocetak','trenutniPocetak'],['trenutnaDuzina','trenutnaDuzina'],['najPocetak','najPocetak'],['najDuzina','najDuzina']];
+let k=0;
+function draw(){
+  const s=S[k];
+  document.querySelectorAll('.ln').forEach(el=>el.classList.toggle('hl',s.hl.includes(+el.dataset.l)));
+  $('where').textContent=s.w;$('pos').textContent='korak '+(k+1)+' / '+S.length;$('txt').textContent=s.txt;
+  $('vars').innerHTML=ORD.filter(([key])=>key in s.v).map(([key,l])=>`<div class="v${s.ch.includes(key)?' new':''}"><small>${l}</small><b>${s.v[key]}</b></div>`).join('');
+  const tp=s.v.trenutniPocetak,td=s.v.trenutnaDuzina,np=s.v.najPocetak,nd=s.v.najDuzina,ci=s.cur;
+  const runEnd=(s.i&&s.v.x!==undefined&&s.i)?s.i:(tp!==undefined?tp+td-1:-1);
+  $('arr').innerHTML=A.map((v,j)=>{let c='cell';if(tp!==undefined&&j>=tp&&j<=tp+td-1)c+=' run';if(ci===j)c+=' cur';if(nd!==undefined&&j>=np&&j<=np+nd-1)c+=' rec';return `<div class="${c}">${v}</div>`}).join('');
+  $('ptr').innerHTML=A.map((_,j)=>`<div>${ci===j?'i':''}</div>`).join('');
+  document.querySelectorAll('#tb tr').forEach(tr=>tr.classList.toggle('on',s.i&&+tr.children[0].textContent===s.i));
+  $('back').disabled=k===0;$('next').disabled=k===S.length-1;
+}
+function go(d){k=Math.max(0,Math.min(S.length-1,k+d));draw();}
+$('next').addEventListener('click',()=>go(1));
+$('back').addEventListener('click',()=>go(-1));
+$('reset').addEventListener('click',()=>{k=0;draw();});
+$('nexti').addEventListener('click',()=>{const ci=S[k].i||0;const t=S.findIndex((s,j)=>j>k&&(s.i>ci||s.w==='Kraj'));k=t<0?S.length-1:t;draw();});
+$('tb').addEventListener('click',e=>{const tr=e.target.closest('tr');if(tr){k=+tr.dataset.k;draw();$('code').scrollIntoView({behavior:'smooth',block:'start'});}});
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1);});
+draw();
+}
+</script>
+</body>
+</html>

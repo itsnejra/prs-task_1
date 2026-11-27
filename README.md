@@ -4,10 +4,11 @@ Zadaća iz predmeta Paralelni računarski sistemi. Program nalazi najduži niz u
 
 | Fajl | Šta je |
 |---|---|
-| `serijski.cpp` | serijsko rješenje, bez MPI-ja |
+| `serijski.cpp` | serijsko rješenje bez MPI-ja: jedan prolaz kroz sva mjerenja (Dio 1) |
 | `paralelno.cpp` | MPI rješenje |
 | [`OBJASNJENJE.md`](OBJASNJENJE.md) | detaljno objašnjenje cijelog programa, dio po dio, sa primjerima |
-| [`docs/objasnjenje.html`](docs/objasnjenje.html) | interaktivni prikaz korak po korak (preuzmi i otvori u pregledniku) |
+| [`docs/serijski.html`](docs/serijski.html) | serijska verzija liniju po liniju na test nizu (preuzmi i otvori u pregledniku) |
+| [`docs/objasnjenje.html`](docs/objasnjenje.html) | paralelna verzija korak po korak (preuzmi i otvori u pregledniku) |
 
 Oba fajla sadrže funkcije `mix`, `broj_mjerenja` i `mjerenje` iz zadatka, bez izmjena. Seed je konstanta `SEED` na vrhu fajla.
 
@@ -24,6 +25,10 @@ Za test niz tačan rezultat je **dužina 7, početak 9**, za svako p od 1 do 8.
 
 ## Ideja
 
+**Serijska verzija (Dio 1)** prolazi kroz sva mjerenja i pamti rast koji upravo traje i rekord. Ako je mjerenje veće od prethodnog, trenutni rast se produži za jedan, a ako nije, novi rast počinje na tom mjestu. Kad je trenutni rast strogo duži od rekorda, postaje novi rekord, pa kod jednakih dužina ostaje raniji početak.
+
+**Paralelna verzija (Dio 2 i 3):**
+
 1. **Svako računa svoje.** `mjerenje(i, n, seed)` daje i-to mjerenje bilo kome, pa se podaci ne šalju. Proces računa samo mjerenja koja mu trebaju.
 2. **Period pripada bloku u kojem počinje.** Blok procesa je `[rank·n/p, (rank+1)·n/p)`. Ako niz na početku bloka još raste, to je rep tuđeg perioda i proces ga preskače (`prviPocetak`). Svoj zadnji period proces prati i preko granice bloka.
 3. **Preskakanje.** Ako je najbolji period do sada dužine L, traži se samo period dužine L+1 ili više. Prozor od L+1 mjerenja se provjerava od kraja prema početku. Na prvom padu se skače tamo, jer nijedan period koji počinje prije pada ne može biti dovoljno dug (`trazi`).
@@ -34,15 +39,15 @@ Vrijeme se mjeri od `MPI_Barrier` na početku do rezultata, a ispisuje se najspo
 
 ## Rezultati (seed 136, n = 50.000.039)
 
-Rezultat: dužina 46, početak 25.000.006. Najmanje vrijeme od 3 pokretanja, računar sa 2 jezgre.
+Rezultat: dužina 46, početak 25.000.006, isti u svim verzijama i za svako p. Najmanje vrijeme od 3 pokretanja, računar sa 2 jezgre (na drugom računaru vremena su drugačija).
 
 | Verzija | Izračunato mjerenja | p = 1 | p = 2 |
 |---|---|---|---|
-| Obična petlja kroz sva mjerenja | 100 % | 0,805 s | 0,417 s |
-| Proces 0 računa sve, pa `MPI_Scatterv` | 100 % | 0,994 s | 0,901 s |
-| Ovo rješenje | 6,9 % / 7,9 % | 0,035 s | 0,021 s |
+| Serijska: jedan prolaz kroz sva mjerenja (T₁) | 100 % | 0,664 s | |
+| Paralelna: proces 0 računa sve, pa `MPI_Scatterv` | 100 % | 0,994 s | 0,901 s |
+| Paralelna: preskakanje + dijeljenje praga | 6,9 % / 7,9 % | 0,035 s | 0,021 s |
 
-Serijska verzija ovog rješenja: T₁ = 0,034 s. Sa p = 2: S ≈ 1,7, E ≈ 0,83.
+Ubrzanje u odnosu na serijsku verziju: S = T₁ / Tₚ = 0,664 / 0,021 ≈ 32 za p = 2. Ubrzanje je veće od p jer paralelna verzija koristi i bolji algoritam (preskakanje). Samo od paralelizacije, poređeno sa istim algoritmom na jednom procesu: 0,035 / 0,021 ≈ 1,7, efikasnost ≈ 0,83.
 
 ## Može li bolje?
 

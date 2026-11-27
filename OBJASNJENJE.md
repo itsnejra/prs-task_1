@@ -2,7 +2,7 @@
 
 Ovaj dokument prolazi kroz cijeli program, od pokretanja do ispisa. Uz svaki dio je kod, objašnjenje i primjer na test nizu iz zadatka.
 
-Interaktivni prikaz (stepper kroz test niz): preuzmi [`docs/objasnjenje.html`](docs/objasnjenje.html) i otvori ga u pregledniku.
+Interaktivni prikazi (preuzmi i otvori u pregledniku): serijska verzija liniju po liniju [`docs/serijski.html`](docs/serijski.html), paralelna verzija korak po korak [`docs/objasnjenje.html`](docs/objasnjenje.html).
 
 ## Sadržaj
 
@@ -92,16 +92,61 @@ auto vr = [&](long long i) -> int {
 
 ## 4. Serijska verzija
 
-Serijska verzija (`serijski.cpp`) koristi istu funkciju `trazi` kao paralelna, samo nad cijelim nizom kao jednim blokom:
+Serijska verzija (`serijski.cpp`) prolazi kroz **sva** mjerenja, kako zadatak traži za Dio 1. Interaktivni prikaz liniju po liniju: [`docs/serijski.html`](docs/serijski.html).
 
 ```cpp
-long long s = 0, prag = 0, najDuz = 0, najPoc = LLONG_MAX;
-trazi(vr, s, n, n, prag, najDuz, najPoc);   // blok [0, n), granica = n
+int dajMjerenje(bool test, long long i, long long n)
+{
+    if (test) {
+        return TEST[i];
+    } else {
+        return mjerenje(i, n, SEED);
+    }
+}
 ```
+
+`dajMjerenje` vraća i-to mjerenje: iz test niza ili iz funkcije iz zadatka.
+
+```cpp
+int prethodno = dajMjerenje(test, 0, n);             // prvo mjerenje
+long long trenutniPocetak = 0, trenutnaDuzina = 1;   // rast koji upravo traje
+long long najPocetak = 0, najDuzina = 1;             // rekord do sada
+
+for (long long i = 1; i < n; i++) {
+    int x = dajMjerenje(test, i, n);
+    if (x > prethodno) {
+        trenutnaDuzina++;                   // raste: brojač + 1
+    } else {
+        trenutniPocetak = i;                // ne raste: novi rast počinje ovdje
+        trenutnaDuzina = 1;
+    }
+    if (trenutnaDuzina > najDuzina) {       // novi rekord
+        najDuzina = trenutnaDuzina;
+        najPocetak = trenutniPocetak;
+    }
+    prethodno = x;
+}
+```
+
+Na test nizu:
+
+| i | x | x > prethodno? | trenutni rast (početak, dužina) | rekord (početak, dužina) |
+|---|---|---|---|---|
+| 1 | 12 | ne | (1, 1) | (0, 1) |
+| 2–6 | 15, 21, 30, 31, 44 | da | (1, 2) … (1, 6) | (1, 2) … (1, 6) |
+| 7 | 40 | ne | (7, 1) | (1, 6) |
+| 8 | 38 | ne | (8, 1) | (1, 6) |
+| 9 | −10 | ne | (9, 1) | (1, 6) |
+| 10–14 | −4, 0, 3, 9, 17 | da | (9, 2) … (9, 6) | (1, 6) |
+| 15 | 26 | da | (9, 7) | **(9, 7)** |
+| 16 | 20 | ne | (16, 1) | (9, 7) |
+| 17–22 | 22 … 41 | da | (16, 2) … (16, 7) | (9, 7) |
+
+Na i = 22 rast od 16 dostigne dužinu 7, ali `7 > 7` nije tačno, pa ostaje početak 9: kod jednakih dužina pobjeđuje raniji.
 
 Vrijeme se mjeri sa `std::chrono`, jer serijska verzija nema MPI. To je T₁ za računanje ubrzanja.
 
----
+Paralelna verzija ne koristi ovu petlju, nego bržu funkciju `trazi` sa preskakanjem (5.4). To je poboljšanje iz Dijela 3.
 
 ## 5. Paralelna verzija, dio po dio
 
@@ -382,13 +427,13 @@ Seed 136, n = 50.000.039. Rezultat: dužina 46, početak 25.000.006. Najmanje vr
 
 | Verzija | Izračunato mjerenja | p = 1 | p = 2 |
 |---|---|---|---|
-| Obična petlja kroz sva mjerenja | 100 % | 0,805 s | 0,417 s |
+| Serijska: jedan prolaz kroz sva mjerenja | 100 % | 0,664 s | |
 | Proces 0 računa sve, pa `MPI_Scatterv` | 100 % | 0,994 s | 0,901 s |
 | Ovo rješenje | 6,9 % / 7,9 % | 0,035 s | 0,021 s |
 
-- Serijska verzija ovog rješenja: T₁ = 0,034 s.
-- Ubrzanje sa p = 2: S = T₁ / Tₚ = 0,034 / 0,021 ≈ 1,7. Efikasnost E = S / p ≈ 0,83.
-- U odnosu na običnu petlju (0,805 s) ovo rješenje je oko 39 puta brže sa 2 procesa.
+- Serijska verzija (jedan prolaz kroz sva mjerenja): T₁ = 0,664 s.
+- Ubrzanje sa p = 2: S = T₁ / Tₚ = 0,664 / 0,021 ≈ 32. Ubrzanje je veće od p jer paralelna verzija koristi i bolji algoritam (preskakanje).
+- Samo od paralelizacije (isti algoritam, p = 1 naspram p = 2): 0,035 / 0,021 ≈ 1,7, efikasnost E ≈ 0,83.
 
 Verzija u kojoj proces 0 računa sva mjerenja i dijeli ih sa Scatterv je sporija čak i od serijske: najskuplji dio radi samo jedan proces, a šalje se 200 MB podataka.
 
