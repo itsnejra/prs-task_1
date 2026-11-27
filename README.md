@@ -6,6 +6,8 @@ Zadaća iz predmeta Paralelni računarski sistemi. Program nalazi najduži niz u
 |---|---|
 | `serijski.cpp` | serijsko rješenje, bez MPI-ja |
 | `paralelno.cpp` | MPI rješenje |
+| [`OBJASNJENJE.md`](OBJASNJENJE.md) | detaljno objašnjenje cijelog programa, dio po dio, sa primjerima |
+| [`docs/objasnjenje.html`](docs/objasnjenje.html) | interaktivni prikaz korak po korak (preuzmi i otvori u pregledniku) |
 
 Oba fajla sadrže funkcije `mix`, `broj_mjerenja` i `mjerenje` iz zadatka, bez izmjena. Seed je konstanta `SEED` na vrhu fajla.
 
