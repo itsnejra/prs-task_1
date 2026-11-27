@@ -1,0 +1,7 @@
+*.exe
+*.obj
+*.pdb
+x64/
+Debug/
+Release/
+.vs/
