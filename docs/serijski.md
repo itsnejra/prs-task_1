@@ -58,6 +58,93 @@ n = 23
 Duzina = 7, pocetak = 9
 ```
 
+## Kod liniju po liniju
+
+```cpp
+bool test = (argc > 1 && string(argv[1]) == "test");
+```
+Provjerava da li je program pokrenut sa riječi `test` (`Serijski.exe test`). `argc` je broj riječi u komandi, a `argv[1]` je prva riječ iza imena programa. Ako je `test`, koristi se mali TEST niz, inače prava mjerenja.
+
+```cpp
+long long n;
+if (test) {
+    n = 23;
+} else {
+    n = broj_mjerenja(SEED);
+}
+```
+`n` je broj mjerenja: 23 za test, a za prava mjerenja ga daje funkcija iz zadatka (50.000.039 za seed 136). Tip je `long long` jer obični `int` ide samo do oko 2 milijarde, a i proizvodi kao `rank * n` u paralelnoj verziji mogu biti veliki.
+
+```cpp
+auto t0 = chrono::steady_clock::now();
+```
+Pamti trenutak početka, da se na kraju izračuna koliko je trajalo. `steady_clock` je sat koji uvijek ide naprijed (ne mijenja se ako neko pomjeri sat na računaru).
+
+```cpp
+int prethodno = dajMjerenje(test, 0, n);
+long long trenutniPocetak = 0, trenutnaDuzina = 1;
+long long najPocetak = 0, najDuzina = 1;
+```
+Prvo mjerenje je samo za sebe rast dužine 1. Zato i trenutni rast i rekord počinju kao (0, 1).
+
+```cpp
+for (long long i = 1; i < n; i++) {
+    int x = dajMjerenje(test, i, n);
+```
+Ide od drugog mjerenja (i = 1) do zadnjeg. `x` je trenutni broj, a `prethodno` broj prije njega.
+
+```cpp
+    if (x > prethodno) {
+        trenutnaDuzina++;
+    } else {
+        trenutniPocetak = i;
+        trenutnaDuzina = 1;
+    }
+```
+- Ako je `x` **strogo veći** od prethodnog, rast se nastavlja i dužina se poveća za 1.
+- Ako nije (manji ili **jednak**), rast je prekinut i novi rast počinje na `i`, sa dužinom 1. Jednak broj prekida rast jer zadatak traži **strogo** veće.
+
+```cpp
+    if (trenutnaDuzina > najDuzina) {
+        najDuzina = trenutnaDuzina;
+        najPocetak = trenutniPocetak;
+    }
+```
+Ako je trenutni rast duži od rekorda, on postaje novi rekord. Poređenje je `>`, a ne `>=`: kad je jednako dug, rekord ostaje stari, a on je počeo **ranije**. Tako je ispunjeno pravilo „kod jednakih dužina manji početak“.
+
+```cpp
+    prethodno = x;
+}
+```
+Trenutni broj postaje „prethodni“ za sljedeći krug petlje.
+
+```cpp
+double T1 = chrono::duration<double>(chrono::steady_clock::now() - t0).count();
+```
+Razlika između kraja i početka, u sekundama. To je **T₁**, koje se koristi za ubrzanje S = T₁ / Tₚ.
+
+## Pokretanje
+
+```
+.\Serijski.exe test     → Duzina = 7, pocetak = 9
+.\Serijski.exe          → Duzina = 46, pocetak = 25000006, T1 ≈ 1,33 s (Debug)
+```
+
+Vrijeme na test nizu (npr. `5e-07` = 0,0000005 s) se ne gleda, jer je niz premali.
+
+## Pitanja i odgovori
+
+| Pitanje | Odgovor |
+|---|---|
+| Zašto `>`, a ne `>=` kod rekorda? | Da kod jednakih dužina ostane raniji početak |
+| Zašto `>` kod poređenja sa prethodnim? | Zadatak traži strogo rastući niz: jednak broj prekida rast |
+| Šta ako su svi brojevi jednaki? | Svaki je rast dužine 1, rekord ostaje (0, 1) |
+| Šta ako niz cijelo vrijeme raste? | Rekord je (0, n) |
+| Koliko puta se poziva `mjerenje`? | Tačno n puta: svako mjerenje jednom |
+| Zašto je ovo Dio 1? | Zadatak traži serijsku verziju koja prolazi kroz sva mjerenja, da se dobije T₁ |
+| Zašto se ne pamti cijeli niz? | Ne treba: dovoljni su prethodni broj, trenutni rast i rekord. Tako program koristi par varijabli umjesto 200 MB memorije |
+| Šta je `long long`? | Cijeli broj do oko 9·10¹⁸, za indekse i dužine kod velikog n |
+
 ## Kod
 
 Iznad ovoga u fajlu stoje funkcije iz zadatka (`mix`, `broj_mjerenja`, `mjerenje`).

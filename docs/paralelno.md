@@ -137,6 +137,195 @@ Tp = ... s
 
 P1 je rast −10 … 26 pratio do indeksa 15, a to je blok P2. P2 je broj 26 (indeks 15) preskočio u `prviPocetak`, jer je 26 > 17. Svaki rast ima samo jednog vlasnika: proces kod kojeg je počeo.
 
+## Zašto se blokovi dijele baš ovako
+
+```cpp
+long long a = rank * n / size;
+long long b = (rank + 1) * n / size;
+```
+
+1. **Uzastopni brojevi.** Rast traži brojeve jedan za drugim, pa svaki proces dobije neprekidan komad niza. Ciklička podjela (proces r uzima r, r+p, r+2p …) ne bi radila, jer proces ne bi vidio susjedne brojeve.
+2. **Bez rupa i preklapanja.** `b` jednog procesa je tačno `a` sljedećeg, a zadnji `b` je n. Svaki indeks ima tačno jednog vlasnika.
+3. **Skoro jednaki blokovi.** Razlikuju se najviše za 1, pa svi procesi imaju isto posla i završe skoro u isto vrijeme.
+4. **Radi kad n nije djeljiv sa p.** Prvo se množi, pa dijeli. Da je obrnuto (`rank * (n / size)`), sa n = 23 i p = 8 bi bilo n / size = 2, pa bi P0–P6 dobili po 2 broja, a P7 čak 9.
+
+| p = 8 | P0 | P1 | P2 | P3 | P4 | P5 | P6 | P7 |
+|---|---|---|---|---|---|---|---|---|
+| indeksi | 0–1 | 2–4 | 5–7 | 8–10 | 11–13 | 14–16 | 17–19 | 20–22 |
+| brojeva | 2 | 3 | 3 | 3 | 3 | 3 | 3 | 3 |
+
+## Rep, detaljno
+
+### Šta je rep
+
+Rast može početi u jednom bloku i nastaviti se u sljedećem. Dio rasta koji je prešao u tuđi blok zove se **rep**.
+
+```
+          blok P1                  |      blok P2
+indeks:  9   10  11  12  13  14   |  15   16  17 ...
+broj:   −10  −4   0   3   9  17   |  26   20  22 ...
+         └────── rast počinje na 9 ───┘
+                                   |  rep
+```
+
+### Zašto je rep problem
+
+Bez posebnog pravila bi P2 krenuo od 15 i „našao“ rast koji počinje na 15. Takav rast ne postoji: niz je rastao i prije 15 (17 < 26), pa rast stvarno počinje na 9. Dobio bi se pogrešan početak, a isti rast bi se brojao dva puta, jednom kod P1 i jednom kod P2.
+
+Još jasnije sa 2 procesa, gdje je granica na 11:
+
+```
+          blok P0              |        blok P1
+indeks:  ...  9   10           |  11  12  13  14  15  16
+broj:    ... −10  −4           |   0   3   9  17  26  20
+```
+
+Bez preskakanja bi P1 prijavio rast `0 3 9 17 26` sa početkom **11** i dužinom 5. To nije pravi rast, nego kraj rasta koji počinje na 9.
+
+### Pravilo
+
+**Rast pripada procesu u čijem bloku POČINJE.**
+
+- **Vlasnik** (proces gdje rast počinje) prati rast do kraja, i preko granice svog bloka.
+- **Ostali** procesi na početku svog bloka preskoče taj nastavak.
+
+Tako svaki rast ima tačno jednog vlasnika i broji se tačno jednom.
+
+### Kako proces prepozna rep
+
+Uporedi svoj prvi broj sa **zadnjim brojem prije svog bloka**:
+
+- ako je veći, niz raste preko granice, pa je to rep i preskače se;
+- ako nije veći, tu je pad, i od tog mjesta počinje njegov rast.
+
+To radi `prviPocetak`:
+
+```cpp
+int prije = dajMjerenje(test, s - 1, n);   // zadnji broj prije mog bloka
+int x = dajMjerenje(test, s, n);           // moj prvi broj
+while (x > prije) {                        // dok raste: tudji rep
+    s++;
+    if (s >= hi) {
+        return hi;                         // cijeli blok je tudji rep
+    }
+    prije = x;
+    x = dajMjerenje(test, s, n);
+}
+return s;                                  // ovdje pocinje moj prvi rast
+```
+
+Proces smije pročitati `s - 1`, iako nije u njegovom bloku: `mjerenje(i)` može izračunati bilo ko, za bilo koji indeks, pa poruka od susjeda ne treba.
+
+### Tri slučaja
+
+**1. Nema repa** (P1 sa 3 procesa):
+
+| prije = T[6] | x = T[7] | x > prije? | rezultat |
+|---|---|---|---|
+| 44 | 40 | ne | vraća **7**: kreće od početka bloka |
+
+**2. Rep na dijelu bloka** (P2 sa 3 procesa):
+
+| s | prije | x | x > prije? | šta se desi |
+|---|---|---|---|---|
+| 15 | T[14] = 17 | T[15] = 26 | da | 26 je rep, s++ |
+| 16 | 26 | T[16] = 20 | ne | vraća **16** |
+
+**3. Cijeli blok je rep** (P4 sa 8 procesa, blok 11–13):
+
+| s | prije | x | x > prije? | šta se desi |
+|---|---|---|---|---|
+| 11 | T[10] = −4 | T[11] = 0 | da | rep, s++ |
+| 12 | 0 | T[12] = 3 | da | rep, s++ |
+| 13 | 3 | T[13] = 9 | da | rep, s++ |
+| 14 | | | | s ≥ hi, vraća **hi = 14** |
+
+U trećem slučaju je `s == b`, pa se `if (s < b)` ne izvrši. Proces ostaje sa `najDuzina = 0`, i u spajanju šalje `LLONG_MAX`, pa ne utiče na rezultat.
+
+### Kako vlasnik prati rep
+
+U petlji vlasnik ide i preko svoje granice `b` dok niz raste, a staje tek kad bi **novi** rast počeo u tuđem bloku:
+
+```cpp
+if (x > prethodno) {
+    trenutnaDuzina++;                // rast se nastavlja, i kad je i >= b
+} else {
+    if (i >= b) {
+        break;                       // novi rast bi poceo u tudjem bloku: stajem
+    }
+    trenutniPocetak = i;
+    trenutnaDuzina = 1;
+}
+```
+
+Sa 3 procesa P1 ide do 15 (broj 26, blok P2), a staje na 16, jer je tu pad (20 < 26) i 16 ≥ b = 15.
+
+### Rep kroz više blokova
+
+Rep može proći i kroz nekoliko blokova. Sa 8 procesa:
+
+| Proces | blok | brojevi | uloga |
+|---|---|---|---|
+| P3 | 8–10 | 38 −10 −4 | **vlasnik**: rast počinje na 9, P3 ga prati do 15 |
+| P4 | 11–13 | 0 3 9 | cijeli blok je rep, ne radi ništa |
+| P5 | 14–16 | 17 26 20 | 17 i 26 su rep, kreće od 16 (svoj rast 20 … 41) |
+| P6 | 17–19 | 22 25 27 | cijeli blok je rep rasta od 16 |
+| P7 | 20–22 | 33 36 41 | cijeli blok je rep rasta od 16 |
+
+Rezultat je opet 7 / 9: vlasnici su P3 (početak 9) i P5 (početak 16), a MIN bira 9.
+
+### Zašto se ništa ne izgubi i ništa ne broji dva puta
+
+- Na svakoj granici tačno jedan proces broji rast koji je preko nje prešao: onaj lijevo, kod kojeg je rast počeo.
+- Proces desno preskače samo brojeve koji rastu od granice, a to su upravo brojevi koje vlasnik prati.
+- Čim dođe pad, desni proces kreće sa svojim rastom, a vlasnik staje (`break`).
+
+## MAX, MIN i LLONG_MAX
+
+| U kodu | Šta znači | Zašto |
+|---|---|---|
+| `MPI_Allreduce(…, MPI_MAX, …)` za dužinu | najveća `najDuzina` od svih procesa, dobiju je **svi** | svaki proces treba uporediti svoju dužinu sa najvećom |
+| `MPI_Reduce(…, MPI_MIN, 0, …)` za početak | najmanji kandidat, dobije ga **proces 0** | kod jednakih dužina pobjeđuje manji početak, a ispisuje samo proces 0 |
+| `MPI_Reduce(…, MPI_MAX, 0, …)` za vrijeme | najduže vrijeme | program je gotov kad završi najsporiji proces |
+| `LLONG_MAX` | najveći `long long` (≈ 9,2·10¹⁸) | znači „nemam period te dužine“ i nikad ne pobijedi u MIN |
+
+## Pokretanje i rezultati
+
+```
+mpiexec -n 3 .\ConsoleApplication1.exe test    → Duzina = 7, pocetak = 9
+mpiexec -n 8 .\ConsoleApplication1.exe         → Duzina = 46, pocetak = 25000006
+```
+
+Broj procesa nije fiksan: program ga dobije sa `MPI_Comm_size`, a blokovi se računaju prema njemu. Radi za svako p od 1 do 8.
+
+Izmjereno u Debugu (serijska T₁ = 1,327 s):
+
+| p | Tₚ | S = T₁ / Tₚ | E = S / p |
+|---|---|---|---|
+| 1 | 1,326 s | 1,00 | 1,00 |
+| 2 | 0,633 s | 2,10 | 1,05 |
+| 4 | 0,327 s | 4,05 | 1,01 |
+| 8 | 0,165 s | 8,03 | 1,00 |
+
+Ubrzanje je skoro idealno, jer procesi rade nezavisno, a na kraju se razmijene samo 3 broja.
+
+## Pitanja i odgovori
+
+| Pitanje | Odgovor |
+|---|---|
+| Šta je rep? | Nastavak rasta koji je počeo u lijevom bloku |
+| Zašto se rep preskače? | Da se rast ne broji dva puta i da se ne dobije pogrešan početak |
+| Kako proces zna da je rep? | Prvi broj bloka je veći od zadnjeg broja prije bloka |
+| Kako zna broj prije bloka? | Sam ga izračuna sa `mjerenje(a − 1)` |
+| Ko broji rast koji prelazi granicu? | Proces kod kojeg je rast počeo: on ga prati preko granice |
+| Zašto `break` samo u `else`? | `else` je pad, tu počinje novi rast. Ako je i ≥ b, taj rast nije moj |
+| Šta ako je cijeli blok rep? | `prviPocetak` vrati b, proces ne traži ništa i šalje LLONG_MAX |
+| Zašto ne pripada bloku gdje završava? | Ispisuje se početak. Ko ima početak, zna tačan indeks i samo prati rast dok traje |
+| Zašto se podaci ne šalju? | Svaki proces sam izračuna mjerenja, a slanje 50 miliona brojeva bi trajalo duže |
+| Zašto Allreduce za dužinu, a Reduce za početak? | Dužinu treba svaki proces za poređenje, početak samo proces 0 za ispis |
+| Zašto `MPI_Barrier` prije `MPI_Wtime`? | Da svi procesi počnu mjeriti u istom trenutku |
+| Je li broj procesa fiksan? | Nije, dobija se sa `MPI_Comm_size` iz `mpiexec -n p` |
+
 ## Kod
 
 Iznad ovoga u fajlu stoje funkcije iz zadatka (`mix`, `broj_mjerenja`, `mjerenje`).
