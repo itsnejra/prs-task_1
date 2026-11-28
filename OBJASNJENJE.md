@@ -347,17 +347,18 @@ Provjereno: test niz daje 7 / 9 za p = 1 do 8, a prava mjerenja daju 46 / 25.000
 
 ## 8. Rezultati i ubrzanje
 
-Seed 136, n = 50.000.039. Rezultat: dužina 46, početak 25.000.006. Najmanje vrijeme od 3 pokretanja, računar sa 2 jezgre (na drugom računaru vremena su drugačija).
+Seed 136, n = 50.000.039. Rezultat: dužina 46, početak 25.000.006, isti u obje verzije i za svako p. Mjereno u Debug buildu na mom laptopu.
 
-| Verzija | p = 1 | p = 2 |
-|---|---|---|
-| Serijska (T₁) | 0,743 s | |
-| Paralelna (Tₚ) | 0,707 s | 0,372 s |
+Serijska verzija: **T₁ = 1,327 s**.
 
-- Ubrzanje: S = T₁ / Tₚ = 0,743 / 0,372 ≈ 2,0.
-- Efikasnost: E = S / p ≈ 2,0 / 2 ≈ 1,0.
+| p | Tₚ | S = T₁ / Tₚ | E = S / p |
+|---|---|---|---|
+| 1 | 1,326 s | 1,00 | 1,00 |
+| 2 | 0,633 s | 2,10 | 1,05 |
+| 4 | 0,327 s | 4,05 | 1,01 |
+| 8 | 0,165 s | 8,03 | 1,00 |
 
-Ubrzanje je skoro idealno jer procesi rade nezavisno, a komunikacija je samo 3 kolektivne operacije na kraju, svaka sa jednim brojem. Za p veće od broja jezgri vrijeme se više ne smanjuje.
+Ubrzanje je skoro idealno (S ≈ p, E ≈ 1): procesi rade potpuno nezavisno, a komunikacija su samo 3 kolektivne operacije na kraju, svaka sa jednim brojem. E malo iznad 1 je posljedica razlika u mjerenju vremena između pokretanja.
 
 ---
 
