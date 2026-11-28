@@ -7,8 +7,10 @@ Zadaća iz predmeta Paralelni računarski sistemi. Program nalazi najduži niz u
 | `serijski.cpp` | serijsko rješenje bez MPI-ja: jedan prolaz kroz sva mjerenja (Dio 1) |
 | `paralelno.cpp` | MPI rješenje |
 | [`OBJASNJENJE.md`](OBJASNJENJE.md) | detaljno objašnjenje cijelog programa, dio po dio, sa primjerima |
-| [`docs/serijski.html`](docs/serijski.html) | serijska verzija liniju po liniju na test nizu (preuzmi i otvori u pregledniku) |
-| [`docs/paralelno.html`](docs/paralelno.html) | paralelna verzija korak po korak (preuzmi i otvori u pregledniku) |
+| [`docs/serijski.md`](docs/serijski.md) | serijska verzija korak po korak na test nizu (otvara se ovdje na GitHubu) |
+| [`docs/paralelno.md`](docs/paralelno.md) | paralelna verzija korak po korak na test nizu sa 3 procesa (otvara se ovdje na GitHubu) |
+| [`docs/serijski.html`](docs/serijski.html) | serijska verzija interaktivno, sa animacijom (preuzmi i otvori u pregledniku) |
+| [`docs/paralelno.html`](docs/paralelno.html) | paralelna verzija interaktivno, sa animacijom (preuzmi i otvori u pregledniku) |
 
 Oba fajla sadrže funkcije `mix`, `broj_mjerenja` i `mjerenje` iz zadatka, bez izmjena. Seed je konstanta `SEED` na vrhu fajla.
 

@@ -2,7 +2,7 @@
 
 Ovaj dokument prolazi kroz cijeli program, od pokretanja do ispisa. Uz svaki dio je kod, objašnjenje i primjer na test nizu iz zadatka.
 
-Interaktivni prikazi (preuzmi i otvori u pregledniku): serijska verzija liniju po liniju [`docs/serijski.html`](docs/serijski.html), paralelna verzija korak po korak [`docs/paralelno.html`](docs/paralelno.html).
+Korak po korak direktno na GitHubu: [`docs/serijski.md`](docs/serijski.md) i [`docs/paralelno.md`](docs/paralelno.md). Interaktivni prikazi (preuzmi i otvori u pregledniku): serijska verzija liniju po liniju [`docs/serijski.html`](docs/serijski.html), paralelna verzija korak po korak [`docs/paralelno.html`](docs/paralelno.html).
 
 ## Sadržaj
 
