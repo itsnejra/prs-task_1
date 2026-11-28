@@ -6,6 +6,7 @@ Zadaća iz predmeta Paralelni računarski sistemi. Program nalazi najduži niz u
 |---|---|
 | `serijski.cpp` | serijsko rješenje bez MPI-ja: jedan prolaz kroz sva mjerenja (Dio 1) |
 | `paralelno.cpp` | MPI rješenje |
+| [`POKRETANJE.md`](POKRETANJE.md) | uputa za build i pokretanje (Visual Studio + MS-MPI, Linux) i očekivani ispis |
 | [`OBJASNJENJE.md`](OBJASNJENJE.md) | detaljno objašnjenje cijelog programa, dio po dio, sa primjerima |
 | [`docs/serijski.md`](docs/serijski.md) | serijska verzija korak po korak na test nizu (otvara se ovdje na GitHubu) |
 | [`docs/paralelno.md`](docs/paralelno.md) | paralelna verzija korak po korak na test nizu sa 3 procesa (otvara se ovdje na GitHubu) |
